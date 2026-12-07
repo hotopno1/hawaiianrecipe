@@ -132,7 +132,7 @@
 
     <div class="agree">
       <input type="checkbox" id="agree">
-      <span>대기 호출 연락을 위한 이름·휴대폰 번호 수집에 동의합니다. (입장 후 삭제)</span>
+      <span>대기 안내를 위한 이름·휴대폰 번호 수집에 동의합니다. (입장 후 삭제)</span>
     </div>
 
     <button class="btn" id="submit" disabled>대기 등록하기</button>
@@ -147,7 +147,7 @@
     <div id="waitingBox">
       <div class="ahead" id="aheadBox">
         <div class="big" id="ahead">0<span> 팀</span></div>
-        <div class="sub">내 앞 대기팀 · 예상 대기 <b id="eta">-</b></div>
+        <div class="sub"><span id="aheadLabel">내 앞 대기팀</span> · 예상 대기 <b id="eta">-</b></div>
         <div class="bar"><i id="progress" style="width:0%"></i></div>
       </div>
       <div class="live">실시간 업데이트 중</div>
@@ -284,6 +284,7 @@
       if (firstAhead === null || ahead > firstAhead) firstAhead = ahead;
       $('ahead').innerHTML = `${ahead}<span> 팀</span>`;
       $('eta').textContent = ahead === 0 ? '곧 입장' : `약 ${ahead * 5}분`;
+      $('aheadLabel').textContent = ahead === 0 ? '다음 차례예요! 카운터 근처에서 기다려 주세요' : '내 앞 대기팀';
       const pct = firstAhead ? Math.round((1 - ahead / (firstAhead + 1)) * 100) : 90;
       $('progress').style.width = pct + '%';
       if (lastAhead !== null && ahead < lastAhead) {

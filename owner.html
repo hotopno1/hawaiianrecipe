@@ -106,7 +106,7 @@
   <main>
     <div class="stats">
       <div class="stat main"><div class="k">현재 대기</div><div class="v" id="sWait">0</div></div>
-      <div class="stat"><div class="k">호출 중</div><div class="v" id="sCall">0</div></div>
+      <div class="stat"><div class="k">다음 순서</div><div class="v" id="sCall">-</div></div>
       <div class="stat"><div class="k">대기 인원(명)</div><div class="v" id="sPeople">0</div></div>
       <div class="stat"><div class="k">오늘 입장</div><div class="v" id="sSeat">0</div></div>
     </div>
@@ -249,7 +249,7 @@
     const waiting = L.filter(x => x.status === 'waiting');
     const called = L.filter(x => x.status === 'called');
     $('sWait').textContent = waiting.length;
-    $('sCall').textContent = called.length;
+    $('sCall').textContent = waiting.length ? waiting[0].no + '번' : '-';
     $('sPeople').textContent = [...waiting, ...called].reduce((a, x) => a + (x.people || 0), 0);
     $('sSeat').textContent = L.filter(x => x.status === 'seated').length;
 
@@ -278,7 +278,6 @@
         <td>${fmtTime(x.createdAt)}<div class="muted">${ago(x.createdAt)}</div></td>
         <td><span class="badge b-${x.status}">${STATUS[x.status]}</span></td>
         <td><div class="acts">${active ? `
-          ${x.status === 'waiting' ? `<button class="a-call" data-id="${x.id}" data-s="called">호출</button>` : ''}
           <button class="a-seat" data-id="${x.id}" data-s="seated">입장</button>
           <button class="a-cancel" data-id="${x.id}" data-s="canceled">취소</button>` : ''}
         </div></td>

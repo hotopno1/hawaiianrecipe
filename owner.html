@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>대기 관리 - 사장님 화면</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    background: #f3f1ee; color: #2b2622; padding: 24px;
+  }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  header h1 { font-size: 22px; }
+  header h1 small { font-size: 14px; color: #8a7f76; font-weight: 500; margin-left: 8px; }
+  .clock { font-size: 14px; color: #8a7f76; }
+  .layout { display: grid; grid-template-columns: 1fr 260px; gap: 20px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat { background: #fff; border-radius: 14px; padding: 16px; }
+  .stat .k { font-size: 13px; color: #8a7f76; }
+  .stat .v { font-size: 28px; font-weight: 800; margin-top: 4px; }
+  .stat.main .v { color: #0b6bb8; }
+  @media (max-width: 600px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+  .panel { background: #fff; border-radius: 16px; padding: 18px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tabs button {
+    padding: 8px 14px; border-radius: 99px; border: 1px solid #e4ddd5; background: #fff;
+    font-size: 14px; cursor: pointer; color: #6b6058;
+  }
+  .tabs button.on { background: #2b2622; color: #fff; border-color: #2b2622; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { text-align: left; font-size: 12px; color: #8a7f76; font-weight: 600; padding: 8px 10px; border-bottom: 1px solid #eee7e0; }
+  td { padding: 12px 10px; border-bottom: 1px solid #f3eee9; vertical-align: middle; }
+  tr.called td { background: #eef5fc; }
+  .no { font-size: 20px; font-weight: 800; color: #0b6bb8; width: 60px; }
+  .phone a { color: #2b2622; text-decoration: none; font-variant-numeric: tabular-nums; }
+  .phone a:hover { color: #0b6bb8; }
+  .muted { color: #8a7f76; font-size: 13px; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+  .b-waiting { background: #eef3ff; color: #3b5bdb; }
+  .b-called { background: #fff1cc; color: #0b6bb8; }
+  .b-seated { background: #e6f6ec; color: #2f8a4f; }
+  .b-canceled { background: #f1efed; color: #8a7f76; }
+  .acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+  .acts button {
+    padding: 8px 12px; border-radius: 10px; border: none; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .a-call { background: #0b6bb8; color: #fff; }
+  .a-seat { background: #2f8a4f; color: #fff; }
+  .a-cancel { background: #f1efed; color: #6b6058; }
+  .empty { text-align: center; padding: 50px 0; color: #8a7f76; }
+
+  .side .panel + .panel { margin-top: 16px; }
+  .side h3 { font-size: 15px; margin-bottom: 10px; }
+  #qr { display: flex; justify-content: center; padding: 8px; }
+  #qr img, #qr canvas { width: 180px !important; height: 180px !important; }
+  .qr-url { font-size: 11px; color: #8a7f76; word-break: break-all; text-align: center; margin-top: 8px; }
+  .side button.full {
+    width: 100%; padding: 11px; border-radius: 10px; border: 1px solid #e4ddd5; background: #fff;
+    font-size: 14px; cursor: pointer; margin-top: 8px;
+  }
+  .side button.full.warn { color: #c0392b; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: #2b2622; color: #fff; padding: 12px 20px; border-radius: 12px; font-size: 14px;
+    transition: transform .3s; z-index: 10;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  @keyframes newrow { from { background: #fff1c2; } to { background: transparent; } }
+  tr.new td { animation: newrow 2s; }
+  .hidden { display: none !important; }
+  .login { max-width: 360px; margin: 10vh auto; background: #fff; border-radius: 20px; padding: 28px; text-align: center;
+    box-shadow: 0 4px 20px rgba(20,50,90,.08); }
+  .login h2 { font-size: 20px; margin-bottom: 18px; }
+  .login input { width: 100%; padding: 13px; font-size: 16px; border: 1.5px solid #e1e6ec; border-radius: 12px; margin-bottom: 10px; outline: none; }
+  .login input:focus { border-color: #0b6bb8; }
+  .login button { width: 100%; padding: 14px; font-size: 16px; font-weight: 700; border: none; border-radius: 12px; background: #0b6bb8; color: #fff; cursor: pointer; }
+  .login .hint { font-size: 13px; color: #6b7785; margin: -8px 0 16px; line-height: 1.6; }
+  .login .err { color: #c0392b; font-size: 13px; min-height: 18px; margin-top: 8px; }
+  .who { font-size: 12px; color: #8a7f76; text-align: center; margin-top: 4px; word-break: break-all; }
+</style>
+</head>
+<body>
+<div class="login" id="loginView">
+  <h2>🔐 사장님 화면</h2>
+  <p class="hint">보안키를 입력하세요.<br>이 기기에서는 한 번만 입력하면 계속 유지됩니다.</p>
+  <form id="loginForm">
+    <input id="key" type="password" placeholder="보안키" autocomplete="current-password" required>
+    <button type="submit" id="loginBtn">들어가기</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+<header>
+  <h1>하레 하와이안레시피 <small>대기 관리</small></h1>
+  <div class="clock" id="clock"></div>
+</header>
+
+<div class="layout">
+  <main>
+    <div class="stats">
+      <div class="stat main"><div class="k">현재 대기</div><div class="v" id="sWait">0</div></div>
+      <div class="stat"><div class="k">호출 중</div><div class="v" id="sCall">0</div></div>
+      <div class="stat"><div class="k">대기 인원(명)</div><div class="v" id="sPeople">0</div></div>
+      <div class="stat"><div class="k">오늘 입장</div><div class="v" id="sSeat">0</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="tabs" id="tabs">
+        <button data-f="active" class="on">대기 중</button>
+        <button data-f="done">완료·취소</button>
+        <button data-f="all">전체</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>번호</th><th>이름</th><th>휴대폰</th><th>인원</th><th>등록</th><th>상태</th><th></th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty hidden" id="empty">대기 중인 손님이 없습니다.</div>
+    </div>
+  </main>
+
+  <aside class="side">
+    <div class="panel">
+      <h3>📱 손님용 QR</h3>
+      <div id="qr"></div>
+      <div class="qr-url" id="qrUrl"></div>
+      <button class="full" id="openCustomer">손님 화면 새 탭으로 열기</button>
+    </div>
+    <div class="panel">
+      <h3>⚙️ 관리</h3>
+      <button class="full warn" id="reset">하루 마감 (명단 초기화)</button>
+      <button class="full" id="logout">이 기기 연결 해제</button>
+      <div class="who" id="who"></div>
+    </div>
+  </aside>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+  import { getFirestore, collection, doc, onSnapshot, updateDoc, getDocs, getDoc, writeBatch, setDoc, deleteDoc }
+    from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+  import { getAuth, signInAnonymously, onAuthStateChanged, signOut, setPersistence, browserLocalPersistence }
+    from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+  import { firebaseConfig } from './firebase-config.js';
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+  setPersistence(auth, browserLocalPersistence);
+
+  const $ = id => document.getElementById(id);
+  let filter = 'active';
+  let queue = {}, priv = {};
+  let knownIds = null;
+  let unsubs = [];
+
+  const STATUS = { waiting: '대기', called: '호출됨', seated: '입장', canceled: '취소' };
+  const fmtTime = t => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? '방금' : `${m}분 전`; };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function toast(msg) {
+    $('toast').textContent = msg; $('toast').classList.add('show');
+    clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('show'), 2500);
+  }
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, .25].forEach(t => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(.2, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + t + .2);
+        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .2);
+      });
+    } catch (e) {}
+  }
+
+  // ===== 보안키 로그인 =====
+  // 익명 로그인 → owners/{uid} 문서를 보안키와 함께 만들면, 보안 규칙이 admin/secret 의 키와 비교해 허락함
+  $('loginForm').addEventListener('submit', async e => {
+    e.preventDefault(); $('loginErr').textContent = ''; $('loginBtn').disabled = true;
+    try {
+      const user = auth.currentUser || (await signInAnonymously(auth)).user;
+      await setDoc(doc(db, 'owners', user.uid), { key: $('key').value.trim(), createdAt: Date.now() });
+      $('key').value = ''; startApp(user);
+    } catch (err) {
+      console.error(err);
+      $('loginErr').textContent = err.code === 'permission-denied' ? '보안키가 맞지 않습니다.' : '연결 오류: 잠시 후 다시 시도해 주세요.';
+    }
+    $('loginBtn').disabled = false;
+  });
+
+  $('logout').addEventListener('click', async () => {
+    if (!confirm('이 기기의 연결을 해제할까요?\n다시 들어오려면 보안키를 입력해야 합니다.')) return;
+    const u = auth.currentUser;
+    try { if (u) await deleteDoc(doc(db, 'owners', u.uid)); } catch (e) {}
+    await signOut(auth);
+  });
+
+  function stopApp() {
+    unsubs.forEach(u => u()); unsubs = []; queue = {}; priv = {}; knownIds = null;
+    $('loginView').classList.remove('hidden'); $('app').classList.add('hidden');
+  }
+
+  function startApp(user) {
+    unsubs.forEach(u => u()); unsubs = []; queue = {}; priv = {}; knownIds = null;
+    $('loginView').classList.add('hidden'); $('app').classList.remove('hidden');
+    $('who').textContent = '이 기기는 사장님 기기로 연결되어 있습니다';
+    unsubs.push(onSnapshot(collection(db, 'queue'), s => {
+      queue = {}; s.forEach(d => queue[d.id] = { id: d.id, ...d.data() }); render();
+    }, err => { console.error(err); stopApp(); $('loginErr').textContent = '연결이 해제되었습니다. 보안키를 다시 입력하세요.'; }));
+    unsubs.push(onSnapshot(collection(db, 'private'), s => {
+      priv = {}; s.forEach(d => priv[d.id] = d.data()); render();
+    }, err => console.error(err)));
+  }
+
+  // 이미 보안키로 연결된 기기면 바로 시작
+  onAuthStateChanged(auth, async user => {
+    if (!user) { stopApp(); return; }
+    try {
+      const d = await getDoc(doc(db, 'owners', user.uid));
+      d.exists() ? startApp(user) : stopApp();
+    } catch (e) { stopApp(); }
+  });
+
+  // ===== 상태 변경 =====
+  async function setStatus(id, status) {
+    const it = queue[id]; if (!it) return;
+    const patch = { status };
+    if (status === 'called') patch.calledAt = Date.now(); else patch.doneAt = Date.now();
+    try {
+      await updateDoc(doc(db, 'queue', id), patch);
+      toast(`${it.no}번 ${priv[id]?.name || ''} 님 → ${STATUS[status]}`);
+    } catch (e) { console.error(e); toast('변경 실패: 인터넷 연결을 확인하세요.'); }
+  }
+
+  function render() {
+    const L = Object.values(queue).sort((a, b) => a.no - b.no);
+    const waiting = L.filter(x => x.status === 'waiting');
+    const called = L.filter(x => x.status === 'called');
+    $('sWait').textContent = waiting.length;
+    $('sCall').textContent = called.length;
+    $('sPeople').textContent = [...waiting, ...called].reduce((a, x) => a + (x.people || 0), 0);
+    $('sSeat').textContent = L.filter(x => x.status === 'seated').length;
+
+    // 새 손님 알림
+    const ids = new Set(L.map(x => x.id));
+    const fresh = knownIds ? L.filter(x => !knownIds.has(x.id)) : [];
+    if (fresh.length) { toast(`🔔 새 대기: ${fresh.map(x => x.no + '번').join(', ')}`); beep(); }
+    knownIds = ids;
+    const freshIds = new Set(fresh.map(x => x.id));
+
+    let rows = L;
+    if (filter === 'active') rows = L.filter(x => x.status === 'waiting' || x.status === 'called');
+    if (filter === 'done') rows = L.filter(x => x.status === 'seated' || x.status === 'canceled').reverse();
+
+    $('empty').classList.toggle('hidden', rows.length > 0);
+    $('empty').textContent = filter === 'active' ? '대기 중인 손님이 없습니다.' : '내역이 없습니다.';
+
+    $('rows').innerHTML = rows.map(x => {
+      const p = priv[x.id] || {};
+      const active = x.status === 'waiting' || x.status === 'called';
+      return `<tr class="${x.status === 'called' ? 'called' : ''} ${freshIds.has(x.id) ? 'new' : ''}">
+        <td class="no">${x.no}</td>
+        <td><b>${esc(p.name || '…')}</b></td>
+        <td class="phone">${p.phone ? `<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>` : '…'}</td>
+        <td>${x.people >= 5 ? '5+' : x.people}명</td>
+        <td>${fmtTime(x.createdAt)}<div class="muted">${ago(x.createdAt)}</div></td>
+        <td><span class="badge b-${x.status}">${STATUS[x.status]}</span></td>
+        <td><div class="acts">${active ? `
+          ${x.status === 'waiting' ? `<button class="a-call" data-id="${x.id}" data-s="called">호출</button>` : ''}
+          <button class="a-seat" data-id="${x.id}" data-s="seated">입장</button>
+          <button class="a-cancel" data-id="${x.id}" data-s="canceled">취소</button>` : ''}
+        </div></td>
+      </tr>`;
+    }).join('');
+  }
+
+  $('rows').addEventListener('click', e => {
+    const b = e.target.closest('button[data-id]'); if (!b) return;
+    if (b.dataset.s === 'canceled' && !confirm('이 손님의 대기를 취소할까요?')) return;
+    setStatus(b.dataset.id, b.dataset.s);
+  });
+
+  $('tabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#tabs button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); filter = b.dataset.f; render();
+  });
+
+  // 하루 마감: 명단(이름·전화번호 포함) 전부 삭제, 번호 1번부터
+  $('reset').addEventListener('click', async () => {
+    if (!confirm('오늘 대기 명단과 손님 연락처를 모두 삭제하고 번호를 1번부터 다시 시작할까요?\n삭제한 내용은 되돌릴 수 없습니다.')) return;
+    try {
+      const [q, p] = await Promise.all([getDocs(collection(db, 'queue')), getDocs(collection(db, 'private'))]);
+      const docs = [...q.docs, ...p.docs];
+      for (let i = 0; i < docs.length; i += 400) {
+        const batch = writeBatch(db);
+        docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
+        await batch.commit();
+      }
+      await setDoc(doc(db, 'meta', 'counter'), { nextNo: 1 });
+      knownIds = null; toast('초기화했습니다.');
+    } catch (e) { console.error(e); toast('초기화 실패'); }
+  });
+
+  // 손님용 QR (같은 폴더의 customer.html)
+  const customerUrl = () => new URL('customer.html', location.href).href;
+  try { new QRCode($('qr'), { text: customerUrl(), width: 180, height: 180 }); } catch (e) { $('qr').textContent = 'QR 생성 불가'; }
+  $('qrUrl').textContent = customerUrl();
+  $('openCustomer').addEventListener('click', () => window.open(customerUrl(), '_blank'));
+
+  const tick = () => $('clock').textContent = new Date().toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  tick(); setInterval(tick, 30000);
+  setInterval(render, 60000); // "n분 전" 갱신
+</script>
+</body>
+</html>

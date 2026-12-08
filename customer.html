@@ -147,7 +147,7 @@
     <div id="waitingBox">
       <div class="ahead" id="aheadBox">
         <div class="big" id="ahead">0<span> 팀</span></div>
-        <div class="sub"><span id="aheadLabel">내 앞 대기팀</span> · 예상 대기 <b id="eta">-</b></div>
+        <div class="sub"><span id="aheadLabel">내 앞 대기팀</span></div>
         <div class="bar"><i id="progress" style="width:0%"></i></div>
       </div>
       <div class="live">실시간 업데이트 중</div>
@@ -283,7 +283,6 @@
       const ahead = waiting.filter(x => x.no < me.no).length;
       if (firstAhead === null || ahead > firstAhead) firstAhead = ahead;
       $('ahead').innerHTML = `${ahead}<span> 팀</span>`;
-      $('eta').textContent = ahead === 0 ? '곧 입장' : `약 ${ahead * 5}분`;
       $('aheadLabel').textContent = ahead === 0 ? '다음 차례예요! 카운터 근처에서 기다려 주세요' : '내 앞 대기팀';
       const pct = firstAhead ? Math.round((1 - ahead / (firstAhead + 1)) * 100) : 90;
       $('progress').style.width = pct + '%';
